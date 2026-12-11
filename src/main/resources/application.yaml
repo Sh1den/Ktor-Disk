@@ -1,0 +1,24 @@
+ktor:
+  deployment:
+    port: "$PORT:8081"
+    maxInitialLineLength: 4096
+    maxHeaderSize: 8192
+    maxChunkSize: 16384
+  application:
+    modules:
+      - com.example.ModuleKt.module
+
+email:
+  my_email: $SMTP_EMAIL
+  app_password: $SMTP_APP_PASSWORD
+
+database:
+  url: "$DB_URL:jdbc:postgresql://localhost:5432/disk_db"
+  driver: "org.postgresql.Driver"
+  user: "$DB_USER:postgres"
+  password: $DB_PASSWORD
+
+storage:
+  path: "$STORAGE_PATH:./storage"
+tmp:
+  path: "$TMP_PATH:./tmp"
