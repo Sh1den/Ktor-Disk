@@ -1,38 +1,81 @@
-# *Kaka Disk*
+# Ktor Cloud Disk
 
-This project was created using the [Ktor Project Generator](https://start.ktor.io).
+Backend-сервис облачного файлового хранилища на **Kotlin** и **Ktor** с регистрацией пользователей, подтверждением аккаунта по email, управлением папками и чанковой загрузкой файлов с проверкой целостности по SHA-256.
 
-Here are some useful links to get you started:
+## Возможности
 
-* [Ktor Documentation](https://ktor.io/docs/home.html)
-* [Ktor GitHub page](https://github.com/ktorio/ktor)
-* [Ktor Slack chat](https://app.slack.com/client/T09229ZC6/C0A974TJ9). [Request an invite](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up).
+- **Авторизация и аккаунты:** регистрация с отправкой кода подтверждения на email (`Apache Commons Email`), повторная отправка кода, активация аккаунта и выдача токена сессии для устройства, удаление аккаунта вместе со всеми файлами.
+- **Чанковая загрузка файлов:** создание сессии загрузки (`uploadToken`), потоковая запись чанков (до 256 КБ на чанк с проверкой `offset`), финализация загрузки со сверкой контрольной суммы `SHA-256`.
+- **Файлы и папки:** создание, получение списков с пагинацией (`limit`, `offset`) и удаление папок и файлов, скачивание файлов с определением MIME-типа.
+- **Фоновая очистка:** автоматическое удаление просроченных незавершённых сессий загрузки и временных директорий (`deleteUploadManager`).
+- **Обработка ошибок:** централизованный маппинг доменных исключений в HTTP-ответы через Ktor `StatusPages`.
 
-## Features
+## Стек технологий
 
-Here's a list of features included in this project:
+- **Язык и платформа:** Kotlin (JVM 21)
+- **Веб-фреймворк:** Ktor Server (Netty, Routing, Content Negotiation, StatusPages, DI, YAML Config)
+- **Сериализация:** `kotlinx.serialization` (JSON)
+- **База данных:** PostgreSQL + JetBrains Exposed (`UserTable`, `SessionTable`, `FolderTable`, `FilesTable`, `UploadSessionTable`)
+- **Email:** Apache Commons Email (SMTP)
+- **Логирование:** Logback
 
-| Name                                                                                  | Description                                                                        |
-|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| [Content Negotiation](https://start.ktor.io/p/io.ktor/server-content-negotiation)     | Provides automatic content conversion according to Content-Type and Accept headers |
-| [kotlinx.serialization](https://start.ktor.io/p/io.ktor/server-kotlinx-serialization) | Handles JSON serialization using kotlinx.serialization library                     |
-| [Dependency Injection](https://start.ktor.io/p/io.ktor/server-di)                     | Enables dependency injection for your server                                       |
-| [PostgreSQL](https://start.ktor.io/p/org.jetbrains/server-postgres)                   | Adds Postgres database support                                                     |
-| [WebSockets](https://start.ktor.io/p/io.ktor/server-websockets)                       | Adds WebSocket protocol support for bidirectional client connections               |
+## Основные эндпоинты (`/api/v1`)
 
-## Building & Running
+| Метод | Маршрут | Описание |
+|---|---|---|
+| `POST` | `/addUser` | Регистрация пользователя и отправка кода на email |
+| `POST` | `/repeatCode/{email}` | Повторная отправка кода подтверждения |
+| `POST` | `/addUser/{emailCode}` | Активация аккаунта и получение токена сессии |
+| `DELETE` | `/deleteUser` | Удаление аккаунта и всех его файлов |
+| `GET` | `/getFolders` | Список папок пользователя (`limit`, `offset`) |
+| `POST` | `/addFolder` | Создание папки |
+| `DELETE` | `/deleteFolder/{folderId}` | Удаление папки |
+| `GET` | `/getFiles` | Список файлов пользователя (`limit`, `offset`) |
+| `GET` | `/getFile/{fileName}` | Скачивание файла |
+| `DELETE` | `/deleteFile/{fileName}` | Удаление файла |
+| `POST` | `/addFile` | Инициализация сессии загрузки (заголовок `Total-Chunk`) |
+| `PUT` | `/addChunk/{uploadToken}/chunk_{index}` | Загрузка чанка файла (`offset` в query) |
+| `POST` | `/complete/{uploadToken}/{sha256}` | Сборка файла и проверка SHA-256 |
 
-To build or run the project, use one of the following tasks:
+> Защищённые маршруты требуют заголовок `Authorization: <accessToken>`.
 
-| Task              | Description       |
-|-------------------|-------------------|
-| `./gradlew test`  | Run the tests     |
-| `./gradlew build` | Build the project |
-| `./gradlew run`   | Run the server    |
+## Конфигурация и запуск
 
-If the server starts successfully, you'll see the following output:
+1. Создайте базу данных PostgreSQL (например, `disk_db`).
+2. Настройте `src/main/resources/application.yaml` (рекомендуется подставлять секреты через переменные окружения):
 
+```yaml
+ktor:
+  deployment:
+    port: 8081
+  application:
+    modules:
+      - com.example.ModuleKt.module
+
+email:
+  my_email: "${SMTP_EMAIL}"
+  app_password: "${SMTP_APP_PASSWORD}"
+
+database:
+  url: "jdbc:postgresql://localhost:5432/disk_db"
+  driver: "org.postgresql.Driver"
+  user: "${DB_USER}"
+  password: "${DB_PASSWORD}"
+
+storage:
+  path: "./storage"
+tmp:
+  path: "./tmp"
 ```
-2024-12-04 14:32:45.584 [main] INFO  Application - Application started in 0.303 seconds.
-2024-12-04 14:32:45.682 [main] INFO  Application - Responding at http://0.0.0.0:8080
+
+3. Запустите проект:
+
+```bash
+./gradlew run
+```
+
+Для запуска тестов:
+
+```bash
+./gradlew test
 ```
